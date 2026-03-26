@@ -1,0 +1,12 @@
+nul
+
+# Data
+data/*.db
+
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/

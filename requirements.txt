@@ -1,0 +1,7 @@
+pandas
+anthropic
+python-dotenv
+langgraph
+pydantic
+fastapi
+uvicorn[standard]
