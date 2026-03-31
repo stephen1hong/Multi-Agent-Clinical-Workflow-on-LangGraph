@@ -1,0 +1,120 @@
+Evaluate the state-aware transitions and the reliability of the "Self-Correction" logic on 
+Task 1: LangGraph Platform Orchestration
+
+Metric 1- Trajectory Accuracy: Compare the predicted node sequence against a 'Gold Standard' clinical path for a MIMIC-IV discharge summary.
+  - Captures the actual node sequence (e.g. triage -> extraction -> grounding -> critic -> refiner ->
+   grounding -> critic)
+  - Derives the gold trajectory post-hoc: at the first critic checkpoint, it computes relaxed F1 of  
+  the current medications vs gold standard. If F1 < threshold (default 0.8), the ideal graph should  
+  have routed to the refiner; otherwise it should accept.
+  - Compares actual vs gold using exact match (boolean) and LCS-based sequence accuracy (continuous  
+  0-1)
+
+Metric 2 — Self-Correction Efficiency
+  - Tracks F1 at each critic checkpoint to build an F1 progression ([0.5, 0.8] shows improvement     
+  after refinement)
+  - Counts retry loops per note (0 or 1, given MAX_REVISIONS=2)
+  - Computes Pearson r between loop count and final F1 across the batch
+  - Reports refinement outcomes: how many notes improved, degraded, or stayed the same after the     
+  refiner loop
+
+  Output — JSON Log + Confusion Matrix
+  - JSON log (data/eval_results/state_awareness_<timestamp>.json): per-note state transitions with   
+  node, elapsed time, and state keys updated at each step; routing decisions with expected/actual    
+  labels and F1 at decision point
+  - Confusion matrix: 2x2 matrix at the critic routing decision point (the only conditional edge).   
+  Rows = expected (refine/accept), columns = actual (refine/accept). Forced terminations at
+  MAX_REVISIONS are excluded. Reports accuracy, sensitivity (detecting bad extractions), and
+  specificity (accepting good ones).
+
+
+1) python scripts/evaluate_state_awareness.py -n 5 --save  #quick test
+------
+STATE-AWARENESS EVALUATION SUMMARY
+--- Trajectory Accuracy (5 notes, 0 errors) ---
+  Exact path match:       5/5 (100.0%)
+  Mean sequence accuracy:  1.0000  (LCS / max-length)
+
+  Observed trajectories:
+    [  5x]  triage -> extraction -> grounding -> critic
+
+--- Handoff Confusion Matrix (5 routing decisions) ---
+  (excluded 0 forced terminations at MAX_REVISIONS)
+
+                           Actual
+                       refine    accept
+    Expected  refine  [    0        0 ]
+              accept  [    0        5 ]
+
+  Routing accuracy:  1.0000
+  Specificity:       1.0000  (accept good)
+
+--- Self-Correction Efficiency ---
+  Notes evaluated:       5
+  Notes with retry loop: 0
+  Mean loops / note:     0.00
+  Mean final F1:         0.9505
+  Pearson r (loops, F1): +0.0000
+
+2)python scripts/evaluate_state_awareness.py -n 10 --f1-threshold 0.9  # strict threshold
+------
+STATE-AWARENESS EVALUATION SUMMARY
+--- Trajectory Accuracy (10 notes, 0 errors) ---
+  Exact path match:       7/10 (70.0%)
+  Mean sequence accuracy:  0.8714  (LCS / max-length)
+
+  Observed trajectories:
+    [  5x]  triage -> extraction -> grounding -> critic
+    [  5x]  triage -> extraction -> grounding -> critic -> refiner -> grounding -> critic
+
+--- Handoff Confusion Matrix (10 routing decisions) ---
+  (excluded 5 forced terminations at MAX_REVISIONS)
+
+                           Actual
+                       refine    accept
+    Expected  refine  [    2        0 ]
+              accept  [    3        5 ]
+
+  Routing accuracy:  0.7000
+  Sensitivity:       1.0000  (detect issues)
+  Specificity:       0.6250  (accept good)
+
+--- Self-Correction Efficiency ---
+  Notes evaluated:       10
+  Notes with retry loop: 5
+  Mean loops / note:     0.50
+  Mean final F1:         0.9585
+  Pearson r (loops, F1): -0.6518
+
+  Refinement outcomes (5 notes):
+    Improved F1:  2
+    Degraded F1:  1
+    Unchanged:    2
+    Mean F1 delta: +0.0031
+
+3)python scripts/evaluate_state_awareness.py --save      # full eval
+
+Handoff Confusion Matrix (31 routing decisions) ---
+  (excluded 22 forced terminations at MAX_REVISIONS)
+
+                           Actual
+                       refine    accept
+    Expected  refine  [    0        1 ]
+              accept  [   22        8 ]
+
+  Routing accuracy:  0.2581
+  Sensitivity:       0.0000  (detect issues)
+  Specificity:       0.2667  (accept good)
+
+--- Self-Correction Efficiency ---
+  Notes evaluated:       32
+  Notes with retry loop: 22
+  Mean loops / note:     0.69
+  Mean final F1:         0.9335
+  Pearson r (loops, F1): -0.0369
+
+  Refinement outcomes (22 notes):
+    Improved F1:  6
+    Degraded F1:  6
+    Unchanged:    10
+    Mean F1 delta: +0.0024

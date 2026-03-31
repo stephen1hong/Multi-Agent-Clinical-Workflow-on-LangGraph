@@ -6,6 +6,10 @@ data/*.db
 # Secrets
 .env
 
+# Evaluation outputs
+data/eval_results/
+data/gold_standard/
+
 # Python
 __pycache__/
 *.pyc

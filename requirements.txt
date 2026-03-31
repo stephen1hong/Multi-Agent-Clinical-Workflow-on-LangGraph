@@ -5,3 +5,10 @@ langgraph
 pydantic
 fastapi
 uvicorn[standard]
+
+# Clinical NLP evaluation (scripts/evaluate_clinical_nlp.py)
+scispacy
+medspacy
+bert-score
+transformers
+torch

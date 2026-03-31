@@ -1,0 +1,94 @@
+Evaluation on NLP Pipeline (Summarization & Extraction)
+Goal: Move beyond ROUGE to evaluate clinical factuality and relationship extraction accuracy.
+Key Metrics: MedCON/RadGraph F1, Hallucination Rate, BERTScore (Clinical).
+
+1) python scripts/evaluate_clinical_nlp.py -n 5  #quick test
+     
+CLINICAL NLP EVALUATION SUMMARY
+--- Entity Extraction  (micro-avg, 5 notes) ---
+  Label           Precision     Recall         F1   (TP / FP / FN)
+  Medication         0.7647     0.5909     0.6667   (52 / 16 / 36)
+  Condition          0.5938     0.7755     0.6726   (38 / 26 / 11)
+  Procedure          0.0000     0.0000     0.0000   (0 / 0 / 0)
+
+--- Relation Extraction  (5 notes) ---
+  Drug→Dosage accuracy:  0.8103  (47/58 correct)
+  Drug→Route  accuracy:  0.2414  (14/58 correct)
+  Matched drugs:         58 / 75 predicted, 88 gold
+
+--- Summarization: BERTScore (ClinicalBERT) ---
+  Precision: 0.7347
+  Recall:    0.8784
+  F1:        0.7999
+
+--- Hallucination Detection ---
+  Notes with hallucinations: 0/5
+  Total flagged entities:    0
+
+2) python scripts/evaluate_clinical_nlp.py -n 10 --skip-bert   # skip BERTScore (saves RAM)    
+
+CLINICAL NLP EVALUATION SUMMARY
+===
+--- Entity Extraction  (micro-avg, 10 notes) ---
+  Label           Precision     Recall         F1   (TP / FP / FN)
+  Medication         0.8311     0.5279     0.6457   (123 / 25 / 110)
+  Condition          0.6730     0.8168     0.7379   (107 / 52 / 24)
+  Procedure          0.0000     0.0000     0.0000   (0 / 0 / 0)
+
+--- Relation Extraction  (10 notes) ---
+  Drug→Dosage accuracy:  0.7708  (111/144 correct)
+  Drug→Route  accuracy:  0.2222  (32/144 correct)
+  Matched drugs:         144 / 171 predicted, 233 gold
+
+--- Hallucination Detection ---
+  Notes with hallucinations: 0/10
+  Total flagged entities:    0
+
+3) python scripts/evaluate_clinical_nlp.py --tables discharge,radiology --save
+
+LINICAL NLP EVALUATION SUMMARY
+===
+--- Entity Extraction  (micro-avg, 275 notes) ---
+  Label           Precision     Recall         F1   (TP / FP / FN)
+  Medication         0.8973     0.5129     0.6527   (4384 / 502 / 4164)
+  Condition          0.6451     0.7317     0.6857   (3297 / 1814 / 1209)
+  Procedure          0.0000     0.0000     0.0000   (0 / 100 / 0)
+
+--- Relation Extraction  (275 notes) ---
+  Drug→Dosage accuracy:  0.8070  (4199/5203 correct)
+  Drug→Route  accuracy:  0.1520  (791/5203 correct)
+  Matched drugs:         5207 / 5714 predicted, 8545 gold
+
+--- Summarization: BERTScore (ClinicalBERT) ---
+  Precision: 0.7132
+  Recall:    0.8365
+  F1:        0.7691
+
+--- Hallucination Detection ---
+  Notes with hallucinations: 0/275
+  Total flagged entities:    0
+
+
+4)  python scripts/evaluate_clinical_nlp.py --save      # full eval
+
+CLINICAL NLP EVALUATION SUMMARY
+===
+--- Entity Extraction  (micro-avg, 275 notes) ---
+  Label           Precision     Recall         F1   (TP / FP / FN)
+  Medication         0.8973     0.5129     0.6527   (4384 / 502 / 4164)
+  Condition          0.6451     0.7317     0.6857   (3297 / 1814 / 1209)
+  Procedure          0.0000     0.0000     0.0000   (0 / 100 / 0)
+
+--- Relation Extraction  (275 notes) ---
+  Drug→Dosage accuracy:  0.8070  (4199/5203 correct)
+  Drug→Route  accuracy:  0.1520  (791/5203 correct)
+  Matched drugs:         5207 / 5714 predicted, 8545 gold
+
+--- Summarization: BERTScore (ClinicalBERT) ---
+  Precision: 0.7132
+  Recall:    0.8365
+  F1:        0.7691
+
+--- Hallucination Detection ---
+  Notes with hallucinations: 0/275
+  Total flagged entities:    0

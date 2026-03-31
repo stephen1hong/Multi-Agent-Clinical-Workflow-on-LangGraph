@@ -38,6 +38,7 @@ START → Triage → Extraction → Grounding → Critic → Human Review [PAUSE
 - **Frontend**: React, TypeScript, Vite
 - **Database**: SQLite (MIMIC-IV discharge notes + prescriptions)
 - **LLM**: Claude Sonnet (`claude-sonnet-4-5-20250929`)
+- **Clinical NLP**: scispaCy, medspaCy, ClinicalBERT (via Hugging Face Transformers)
 
 ## Project Structure
 
@@ -59,6 +60,13 @@ multi-agents-clinical-workflow/
 │   │   ├── connection.py      # SQLite connection
 │   │   ├── schema.py          # DB schema
 │   │   └── notes.py           # Discharge note queries
+│   ├── agents/
+│   │   └── sql_agent.py       # Natural-language SQL query agent
+│   ├── eval/
+│   │   ├── gold_standard.py   # Parse ground-truth meds from synthetic notes
+│   │   ├── metrics.py         # P/R/F1, field accuracy, grounding metrics
+│   │   ├── llm_judge.py       # Claude-based semantic quality scorer
+│   │   └── clinical_nlp.py    # Entity, Relation, Summarization evaluators
 │   └── tools/
 │       └── query_engine.py    # SQL query tools
 ├── frontend/
@@ -77,8 +85,11 @@ multi-agents-clinical-workflow/
 │   │       └── index.css
 │   └── index.html
 ├── scripts/
-│   ├── load_mimic_to_sqlite.py    # Load MIMIC-IV data into SQLite
-│   └── generate_synthetic_notes.py
+│   ├── load_mimic_to_sqlite.py       # Load MIMIC-IV data into SQLite
+│   ├── generate_synthetic_notes.py   # Generate synthetic discharge notes
+│   ├── evaluate.py                   # Pipeline evaluation (P/R/F1 + LLM judge)
+│   ├── evaluate_state_awareness.py   # Graph trajectory & self-correction eval
+│   └── evaluate_clinical_nlp.py      # Clinical NLP eval (NER, relations, BERTScore)
 ├── data/
 │   └── mimic_iv.db            # SQLite database (not in git)
 ├── requirements.txt
@@ -90,7 +101,7 @@ multi-agents-clinical-workflow/
 
 ### Prerequisites
 
-- Python 3.10+
+- Python 3.12 recommended (3.14+ is too new for ML/NLP dependencies)
 - Node.js 18+
 - Anthropic API key
 
@@ -100,6 +111,14 @@ multi-agents-clinical-workflow/
 cd multi-agents-clinical-workflow
 pip install -r requirements.txt
 ```
+
+For the clinical NLP evaluation suite, also install the scispaCy NER model:
+
+```bash
+pip install https://s3-us-west-2.amazonaws.com/ai2-s2-scispacy/releases/v0.5.4/en_ner_bc5cdr_md-0.5.4.tar.gz
+```
+
+> **Note:** If you encounter a spaCy config error with the NER model, pin spaCy: `pip install "spacy>=3.7.4,<3.8" --force-reinstall`
 
 ### 2. Configure environment
 
@@ -189,3 +208,46 @@ Actions: `approve`, `modify`, `re-extract`
 | `GET` | `/api/runs/{thread_id}/state` | Get full state of a run |
 | `POST` | `/api/runs/{thread_id}/resume` | Submit human decision and resume |
 | `GET` | `/api/runs` | List all active/completed runs |
+
+## Evaluation
+
+Three evaluation scripts cover different aspects of the system.
+
+### Pipeline Evaluation (`scripts/evaluate.py`)
+
+Evaluates the multi-agent extraction pipeline end-to-end: P/R/F1 for medication extraction, field-level accuracy (dosage, route, indication), grounding metrics, and optional Claude-based semantic quality scoring.
+
+```bash
+python scripts/evaluate.py --gold-only              # build gold standard only
+python scripts/evaluate.py -n 10 --skip-judge       # quick test, 10 notes
+python scripts/evaluate.py --save                    # full eval with LLM judge
+```
+
+### State-Awareness Evaluation (`scripts/evaluate_state_awareness.py`)
+
+Evaluates the LangGraph agent routing: trajectory accuracy (predicted vs gold node sequence), self-correction efficiency (retry loops vs F1 improvement), confusion matrix of expected vs actual agent handoffs.
+
+```bash
+python scripts/evaluate_state_awareness.py -n 5             # quick, 5 notes
+python scripts/evaluate_state_awareness.py --save            # full eval + save JSON
+python scripts/evaluate_state_awareness.py --threshold 0.7   # custom F1 threshold
+```
+
+### Clinical NLP Evaluation (`scripts/evaluate_clinical_nlp.py`)
+
+Evaluates clinical NLP capabilities using MIMIC-IV demo data with three components:
+
+| Component | What it measures | Method |
+|-----------|-----------------|--------|
+| **Entity Extraction** | Medication, Condition, Procedure P/R/F1 | scispaCy NER (`en_ner_bc5cdr_md`) vs prescriptions/diagnoses DB |
+| **Relation Extraction** | Drug→Dosage and Drug→Route binding accuracy | Regex + proximity binding vs prescriptions DB |
+| **Summarization** | BERTScore (ClinicalBERT) + hallucination detection | Token-level cosine similarity + NER entity grounding |
+
+```bash
+python scripts/evaluate_clinical_nlp.py -n 5                    # quick, 5 notes
+python scripts/evaluate_clinical_nlp.py -n 10 --skip-bert       # skip BERTScore (saves RAM)
+python scripts/evaluate_clinical_nlp.py --tables discharge --save
+python scripts/evaluate_clinical_nlp.py --skip-hallucination     # skip hallucination check
+```
+
+All evaluation results can be saved to `data/eval_results/` (gitignored) with the `--save` flag.
